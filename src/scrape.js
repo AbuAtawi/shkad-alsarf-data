@@ -114,6 +114,28 @@ export async function fetchTomanPosts(env) {
   return parseTomanPosts(await fetchChannelMessages(env.TOMAN_CHANNEL || "dolar_iq"));
 }
 
+// اليورو بالسوق المحلي، كما تنشره نفس القناة: «اليورو 108.30 $» = 100 يورو بالدولار
+const EURO_MIN = 80;
+const EURO_MAX = 140;
+
+export function parseEuroPosts(messages) {
+  const out = [];
+  for (const msg of messages) {
+    const m = msg.text.match(/اليورو\s*[:：=]?\s*(\d{2,3}(?:[.,]\d{1,2})?)\s*\$/);
+    if (!m) continue;
+    const value = Number(m[1].replace(",", "."));
+    if (!Number.isFinite(value) || value < EURO_MIN || value > EURO_MAX) continue;
+    out.push({ time: msg.time, usd_per_100_eur: value });
+  }
+  return out.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
+}
+
+/** قناة dolar_iq مرة وحدة: التومان واليورو */
+export async function fetchDolarIqPosts(env) {
+  const messages = await fetchChannelMessages(env.TOMAN_CHANNEL || "dolar_iq");
+  return { toman: parseTomanPosts(messages), euro: parseEuroPosts(messages) };
+}
+
 /** Open Exchange Rates (الخطة المجانية: أساس الدولار، تحديث كل ساعة، 1000 طلب/شهر) */
 export async function fetchOxrUsd(appId, date = null) {
   const endpoint = date ? `historical/${date}.json` : "latest.json";

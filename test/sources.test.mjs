@@ -92,3 +92,13 @@ test("the day comes from the channel; a Shafaq morning report doesn't hide the p
   const alone = marketStateAsOf([shafaqNextMorning], new Date("2026-12-01T08:00:00Z"));
   assert.equal(alone.reference, "kifah");
 });
+
+test("euro from dolar_iq: «اليورو 108.30 $» = 100 euro in dollars", async () => {
+  const { parseEuroPosts, parseTomanPosts } = await import("../src/scrape.js");
+  const text = "بغداد                    166.800 🇮🇶\nالبصرة                   166.850 🌊\n\nالتومان           30.020.000 💵\nاليورو                     108.30 $💶\nhttps://t.me/dolar_iq 🔗";
+  const msgs = [{ time: "2026-11-29T13:33:47Z", text }];
+  assert.deepEqual(parseEuroPosts(msgs), [{ time: "2026-11-29T13:33:47Z", usd_per_100_eur: 108.3 }]);
+  assert.equal(parseTomanPosts(msgs)[0].per_100_usd, 30020000);
+  // أرقام برّا المدى ما تنقبل
+  assert.deepEqual(parseEuroPosts([{ time: "x", text: "اليورو 10.5 $" }]), []);
+});

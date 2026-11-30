@@ -1,6 +1,6 @@
 // منطق الأسعار نفسه اللي جان بالسيرفر (worker/src/index.js) — بدون Cloudflare.
 // التخزين: env.RATES = مخزن ملفات (state/*.json) بنفس واجهة get/put.
-import { fetchCbiRates, fetchOfficialUsd, fetchOxrUsd, fetchTomanPosts } from "./scrape.js";
+import { fetchCbiRates, fetchDolarIqPosts, fetchOfficialUsd, fetchOxrUsd } from "./scrape.js";
 import { fetchAllSources } from "./sources.js";
 import { baghdadDate, marketStateAsOf, per100Official } from "./parse.js";
 
@@ -37,6 +37,7 @@ export function buildPublicHistory(history, fx, cbiHistory, daysLimit = HISTORY_
       gold_city: p.gold_city ?? null,
       gold_as_of: p.gold_as_of ?? null,
       toman: p.toman ?? null,
+      euro: p.euro ?? null,
       fx_date: k,
       fx: k ? pickCodes(fx.days[k], codes) : null,
       cbi: ck ? cbiHistory.days[ck] : null,
@@ -170,13 +171,13 @@ async function fetchOfficial(env) {
 export async function refreshAll(env, { forceOfficial = false } = {}) {
   const now = new Date();
   const today = baghdadDate(now);
-  const [scrape, prev, history, fx, cbiHistory, tomanPosts] = await Promise.all([
+  const [scrape, prev, history, fx, cbiHistory, dolarIq] = await Promise.all([
     fetchAllSources(env),
     readJson(env, RATES_KEY, null),
     readJson(env, HISTORY_KEY, { days: [] }),
     readJson(env, FX_KEY, { days: {} }),
     readJson(env, CBI_KEY, { days: {} }),
-    fetchTomanPosts(env).catch(() => []),
+    fetchDolarIqPosts(env).catch(() => ({ toman: [], euro: [] })),
   ]);
 
   // أسعار البنك المركزي: مرة بالساعة تكفي (ينشرها مرة باليوم)
@@ -198,6 +199,12 @@ export async function refreshAll(env, { forceOfficial = false } = {}) {
     }
   }
 
+  const tomanPosts = dolarIq.toman;
+  const euroPosts = dolarIq.euro;
+  const latestEuro = euroPosts.at(-1) || null;
+  const euro = latestEuro
+    ? { usd_per_100_eur: latestEuro.usd_per_100_eur, updated_at: latestEuro.time }
+    : prev?.euro || null;
   const latestToman = tomanPosts.at(-1) || null;
   const toman = latestToman
     ? { per_100_usd: latestToman.per_100_usd, updated_at: latestToman.time }
@@ -244,6 +251,8 @@ export async function refreshAll(env, { forceOfficial = false } = {}) {
       const point = dayPoint(d, s, now);
       const t = latestPostAtOrBefore(tomanPosts, asOf);
       point.toman = t?.per_100_usd ?? byDate.get(d)?.toman ?? null;
+      const e = latestPostAtOrBefore(euroPosts, asOf);
+      point.euro = e?.usd_per_100_eur ?? byDate.get(d)?.euro ?? null;
       // ما نضيّع أسعار محفوظة لهذا اليوم ما موجودة بالمنشورات الحالية
       // (مثل الكفاح المسترجع من أرشيف شفق نيوز، أو ذهب يوم ما بالأرشيف)
       const old = byDate.get(d);
@@ -286,11 +295,13 @@ export async function refreshAll(env, { forceOfficial = false } = {}) {
     cbi,
     cbi_slot: cbiSlot,
     toman,
+    euro,
     previous: {
       date: yPoint?.date ?? null,
       markets: yPoint?.markets ?? {},
       gold: gPoint?.gold ?? null,
       toman: yPoint?.toman ?? null,
+      euro: yPoint?.euro ?? null,
       fx_date: fxPrevDate,
       fx: fxPrevDate ? fx.days[fxPrevDate] : null,
       cbi_date: cbiPrevDate,
@@ -328,6 +339,7 @@ export function publicRatesFromStored(stored) {
       ? { rates: stored.cbi.rates, gold_ounce: stored.cbi.gold_ounce ?? null, fetched_at: stored.cbi.fetched_at }
       : null,
     toman: stored.toman || null,
+    euro: stored.euro || null,
     previous: stored.previous || null,
   };
 }
