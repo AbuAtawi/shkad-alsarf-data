@@ -244,6 +244,17 @@ export async function refreshAll(env, { forceOfficial = false } = {}) {
       const point = dayPoint(d, s, now);
       const t = latestPostAtOrBefore(tomanPosts, asOf);
       point.toman = t?.per_100_usd ?? byDate.get(d)?.toman ?? null;
+      // ما نضيّع أسعار محفوظة لهذا اليوم ما موجودة بالمنشورات الحالية
+      // (مثل الكفاح المسترجع من أرشيف شفق نيوز، أو ذهب يوم ما بالأرشيف)
+      const old = byDate.get(d);
+      if (old) {
+        point.markets = { ...(old.markets || {}), ...point.markets };
+        if (point.gold == null && old.gold != null) {
+          point.gold = old.gold;
+          point.gold_city = old.gold_city ?? null;
+          point.gold_as_of = old.gold_as_of ?? null;
+        }
+      }
       byDate.set(d, point);
     }
   }
