@@ -24,6 +24,15 @@ async function get(url) {
   throw new Error(`${url}: كثرة طلبات`);
 }
 
+function entities(s) {
+  return s
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+}
+
 function text(html) {
   return html
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, " ")
@@ -54,15 +63,18 @@ const reports = [];
 for (const path of links) {
   try {
     const html = await get("https://shafaq.com" + path);
-    const title = text(html.match(/<meta property="og:title" content="([^"]+)"/)?.[1] || html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] || "");
+    // العنوان بالصفحة ترميزه خربان؛ نستعمل اسم الرابط (فلترناه أصلاً على «الدولار»)
+    const title = decodeURIComponent(path).split("/").pop().replace(/-/g, " ");
     const time =
       html.match(/"datePublished"\s*:\s*"([^"]+)"/)?.[1] ||
       html.match(/<meta property="article:published_time" content="([^"]+)"/)?.[1] ||
       html.match(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:[+-]\d{2}:?\d{2}|Z)?)/)?.[1];
     const t = Date.parse(time || "");
     if (!Number.isFinite(t)) continue;
-    const paragraphs = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => text(m[1])).join(" ");
-    const parsed = parseShafaqReport(title, paragraphs);
+    // نص الخبر داخل id="newsDetails" ومرمّز مرتين (&amp;#1588;)
+    const details = html.match(/id="newsDetails"[^>]*>([\s\S]*?)<\/div>/)?.[1] || "";
+    const body = text(entities(entities(details)));
+    const parsed = parseShafaqReport(title, body);
     if (parsed && baghdadDate(new Date(t)) >= since) reports.push({ time: new Date(t).toISOString(), ...parsed });
   } catch (e) {
     console.error("skip", decodeURIComponent(path).slice(0, 60), e.message);
