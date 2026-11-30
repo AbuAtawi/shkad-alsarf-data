@@ -1,0 +1,25 @@
+# فحص قراءة منشورات القناة وصحة الملفات عند أي تعديل يدوي
+name: Test
+
+on:
+  push:
+    paths-ignore:
+      - "docs/**"
+      - "state/**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: node --test test/parse.test.mjs
+      - run: node scripts/validate.mjs

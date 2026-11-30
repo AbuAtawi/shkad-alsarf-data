@@ -1,0 +1,10 @@
+{
+  "name": "shkad-alsarf-data",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "node scripts/run.mjs",
+    "validate": "node scripts/validate.mjs",
+    "test": "node --test test/parse.test.mjs"
+  }
+}

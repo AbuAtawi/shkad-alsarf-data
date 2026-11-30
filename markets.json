@@ -1,0 +1,73 @@
+{
+  "primary_channel": "dollariraqi",
+  "fallback_channel": "al_borsaa",
+  "channels": {
+    "dollariraqi": {
+      "username": "dollariraqi",
+      "url": "https://t.me/dollariraqi",
+      "role": "primary"
+    },
+    "al_borsaa": {
+      "username": "al_borsaa",
+      "url": "https://t.me/al_borsaa",
+      "role": "fallback"
+    }
+  },
+  "markets": [
+    { "id": "baghdad", "labels": ["بغداد", "Baghdad"], "group": "city" },
+    { "id": "basra", "labels": ["البصرة", "بصرة", "البصره"], "group": "city" },
+    { "id": "erbil", "labels": ["أربيل", "اربيل", "أربیل", "اربیل", "هەولێر"], "group": "city" },
+    { "id": "sulaymaniyah", "labels": ["سليمانية", "السليمانية", "سلیمانیة", "السلیمانیة"], "group": "city" },
+    { "id": "kirkuk", "labels": ["كركوك", "کركوك"], "group": "city" },
+    { "id": "duhok", "labels": ["دهوك", "دهوک"], "group": "city" },
+    { "id": "mosul", "labels": ["الموصل", "موصل"], "group": "city" },
+    { "id": "najaf", "labels": ["النجف", "نجف"], "group": "city" },
+    { "id": "karbala", "labels": ["كربلاء", "کربلاء"], "group": "city" },
+    { "id": "karada", "labels": ["كرادة", "الكرادة"], "group": "baghdad_bourse" },
+    { "id": "kifah", "labels": ["كفاح", "الكفاح"], "group": "baghdad_bourse" },
+    { "id": "harthiya", "labels": ["حارثية", "الحارثية", "حارثیة"], "group": "baghdad_bourse" },
+    { "id": "samawal", "labels": ["سموأل", "السموأل", "سموال"], "group": "baghdad_bourse" },
+    { "id": "baghdad_sarafeen", "labels": ["بغداد – الصيرفات", "بغداد - الصيرفات", "بغداد الصيرفات", "بغداد- صيرفات", "بغداد صيرفات", "بغداد-صيرفات", "صيرفات"], "group": "sarafeen" },
+    { "id": "erbil_iskan", "labels": ["أربيل - اسكان", "اربيل - اسكان", "أربيل اسكان", "اربيل اسكان", "اسكان"], "group": "iskan" }
+  ],
+  "gold": [
+    {
+      "id": "mithqal_21",
+      "labels": ["مثقال الذهب عيار21", "مثقال ذهب عيار 21", "مثقال الذهب عيار 21", "عيار21", "عيار 21"],
+      "unit": "mithqal",
+      "karat": 21,
+      "enabled": true
+    }
+  ],
+  "remittances": [
+    {
+      "id": "erbil_dubai_check",
+      "labels": ["دبي صك", "دبـــی صک", "دبی صک"],
+      "from": "erbil",
+      "to": "dubai",
+      "type": "check",
+      "enabled": true
+    },
+    {
+      "id": "erbil_dubai_cash",
+      "labels": ["دبي كاش", "دبـــی کاش", "دبی کاش"],
+      "from": "erbil",
+      "to": "dubai",
+      "type": "cash",
+      "enabled": true
+    },
+    {
+      "id": "erbil_turkey_istanbul",
+      "labels": ["تركيا اسطنبول", "ترکیا اسطنبول", "اسطنبول"],
+      "from": "erbil",
+      "to": "istanbul",
+      "type": "remittance",
+      "enabled": true
+    }
+  ],
+  "buy_sell_rules": {
+    "sell_words": ["بيع", "سعر البيع", "معروض", "عرض", "ع"],
+    "buy_words": ["شراء", "سعر الشراء", "مطلوب", "طلب", "ط"],
+    "pipe_format": "left=buy(مطلوب), right=sell(معروض)"
+  }
+}

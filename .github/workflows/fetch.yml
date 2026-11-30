@@ -1,0 +1,54 @@
+# يسحب الأسعار كل 15 دقيقة وينشر الملفات اللي يقراها التطبيق (docs/ على GitHub Pages).
+# GitHub مرات يتأخر بالتشغيل المجدول 5–30 دقيقة؛ القناة تنشر 2–3 مرات باليوم فهذا يكفي.
+name: Fetch rates
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-writes
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Fetch and build rate files
+        env:
+          OXR_APP_ID: ${{ secrets.OXR_APP_ID }}
+          EXCHANGE_RATE_API_KEY: ${{ secrets.EXCHANGE_RATE_API_KEY }}
+          # Open Exchange Rates المجاني = 1000 طلب/شهر. كل 3 ساعات (240) لأن السيرفر القديم
+          # بعده يسحب كل ساعة (720). بعد ما ينطفي، رجّعها 1.
+          OFFICIAL_EVERY_HOURS: "3"
+        run: node scripts/run.mjs
+
+      - name: Validate
+        run: node scripts/validate.mjs
+
+      - name: Commit if changed
+        run: |
+          git config user.name "shkad-alsarf-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs state
+          if git diff --cached --quiet; then
+            echo "ماكو تغيير"
+            exit 0
+          fi
+          git commit -q -m "أسعار $(TZ=Asia/Baghdad date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do
+            git pull -q --rebase && git push -q && exit 0
+            sleep 5
+          done
+          exit 1
