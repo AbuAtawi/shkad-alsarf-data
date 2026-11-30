@@ -8,6 +8,10 @@ on:
         description: "من تاريخ (سنة-شهر-يوم)"
         default: "2026-09-15"
         required: true
+      what:
+        description: "channel / shafaq / both"
+        default: "both"
+        required: true
 
 permissions:
   contents: write
@@ -25,7 +29,12 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - run: node scripts/backfill_channel.mjs dollariraqi "${{ inputs.since }}"
+      - name: Channel archive (gold, missing markets)
+        if: inputs.what != 'shafaq'
+        run: node scripts/backfill_channel.mjs dollariraqi "${{ inputs.since }}"
+      - name: Shafaq News archive (Kifah/Harthiya, Baghdad shops)
+        if: inputs.what != 'channel'
+        run: node scripts/backfill_shafaq.mjs "${{ inputs.since }}"
       - name: Rebuild public files
         env:
           OXR_APP_ID: ${{ secrets.OXR_APP_ID }}
@@ -39,5 +48,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs state
           git diff --cached --quiet && exit 0
-          git commit -q -m "استرجاع الذهب والأسواق من أرشيف القناة"
+          git commit -q -m "استرجاع أسعار ناقصة من الأرشيف (${{ inputs.what }})"
           git pull -q --rebase && git push -q

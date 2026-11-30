@@ -1,0 +1,84 @@
+// مرة وحدة (من GitHub): يرجّع سعر بورصتي الكفاح والحارثية (وصيرفات بغداد إذا ناقصة) للأيام الفايتة
+// من أرشيف قسم الاقتصاد بوكالة شفق نيوز. ما يغيّر أي سعر موجود — يملي الناقص بس.
+//   node scripts/backfill_shafaq.mjs [2026-09-15] [60]
+import { readFile, writeFile } from "node:fs/promises";
+import { baghdadDate } from "../src/parse.js";
+import { parseShafaqReport } from "../src/shafaq.js";
+
+const since = process.argv[2] || "2026-09-15";
+const maxPages = Number(process.argv[3] || 90);
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+const CATEGORY = "https://shafaq.com/ar/" + encodeURIComponent("اقتصـاد");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function get(url) {
+  const res = await fetch(url, { headers: { "User-Agent": UA } });
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return res.text();
+}
+
+function text(html) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// 1) روابط تقارير الدولار من صفحات القسم
+const links = new Set();
+for (let page = 1; page <= maxPages; page++) {
+  const html = await get(page === 1 ? CATEGORY : `${CATEGORY}?page=${page}`);
+  for (const m of html.matchAll(/href="(\/ar\/[^"]+)"/g)) {
+    const path = decodeURIComponent(m[1]);
+    if (/الدولار|دولار/.test(path) && /بغداد|الكفاح|اربيل|ربيل/.test(path)) links.add(m[1]);
+  }
+  const dates = [...html.matchAll(/(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}/g)].map((m) => m[1]).sort();
+  if (dates.length && dates[0] < since) break;
+  await sleep(700);
+}
+console.log(`لكينا ${links.size} رابط تقرير دولار`);
+
+// 2) كل تقرير: العنوان والنص والوقت
+const reports = [];
+for (const path of links) {
+  try {
+    const html = await get("https://shafaq.com" + path);
+    const title = text(html.match(/<meta property="og:title" content="([^"]+)"/)?.[1] || html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] || "");
+    const time =
+      html.match(/"datePublished"\s*:\s*"([^"]+)"/)?.[1] ||
+      html.match(/<meta property="article:published_time" content="([^"]+)"/)?.[1] ||
+      html.match(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:[+-]\d{2}:?\d{2}|Z)?)/)?.[1];
+    const t = Date.parse(time || "");
+    if (!Number.isFinite(t)) continue;
+    const paragraphs = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => text(m[1])).join(" ");
+    const parsed = parseShafaqReport(title, paragraphs);
+    if (parsed && baghdadDate(new Date(t)) >= since) reports.push({ time: new Date(t).toISOString(), ...parsed });
+  } catch (e) {
+    console.error("skip", decodeURIComponent(path).slice(0, 60), e.message);
+  }
+  await sleep(500);
+}
+reports.sort((a, b) => (a.time < b.time ? -1 : 1));
+console.log(`قرينا ${reports.length} تقرير، من ${reports[0]?.time} لحد ${reports.at(-1)?.time}`);
+
+// 3) نملي الناقص بسجل الأيام (آخر تقرير باليوم يغلب)
+const path = "state/price_history.json";
+const history = JSON.parse(await readFile(path, "utf8"));
+const byDay = new Map();
+for (const r of reports) byDay.set(baghdadDate(r.time), r);
+let filled = 0;
+for (const day of history.days) {
+  const r = byDay.get(day.date);
+  if (!r) continue;
+  for (const m of r.markets) {
+    if (day.markets[m.id]) continue;
+    day.markets[m.id] = { buy: m.buy ?? null, sell: m.sell ?? null, updated_at: r.time };
+    filled++;
+  }
+}
+await writeFile(path, JSON.stringify(history) + "\n");
+console.log(`✅ ملينا ${filled} سعر ناقص بـ ${byDay.size} يوم`);
