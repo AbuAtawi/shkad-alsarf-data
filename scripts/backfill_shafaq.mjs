@@ -11,10 +11,17 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const CATEGORY = "https://shafaq.com/ar/" + encodeURIComponent("اقتصـاد");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// بهدوء: الموقع يرجّع 429 إذا الطلبات سريعة — ننتظر ونعيد (نحترم Retry-After)
 async function get(url) {
-  const res = await fetch(url, { headers: { "User-Agent": UA } });
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return res.text();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const res = await fetch(url, { headers: { "User-Agent": UA } });
+    if (res.ok) return res.text();
+    if (res.status !== 429 && res.status < 500) throw new Error(`${url}: HTTP ${res.status}`);
+    const wait = Number(res.headers.get("retry-after")) || 20 * 2 ** attempt;
+    console.error(`HTTP ${res.status}, ننتظر ${wait} ثانية`);
+    await sleep(wait * 1000);
+  }
+  throw new Error(`${url}: كثرة طلبات`);
 }
 
 function text(html) {
@@ -38,7 +45,7 @@ for (let page = 1; page <= maxPages; page++) {
   }
   const dates = [...html.matchAll(/(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}/g)].map((m) => m[1]).sort();
   if (dates.length && dates[0] < since) break;
-  await sleep(700);
+  await sleep(3000);
 }
 console.log(`لكينا ${links.size} رابط تقرير دولار`);
 
@@ -60,7 +67,7 @@ for (const path of links) {
   } catch (e) {
     console.error("skip", decodeURIComponent(path).slice(0, 60), e.message);
   }
-  await sleep(500);
+  await sleep(2500);
 }
 reports.sort((a, b) => (a.time < b.time ? -1 : 1));
 console.log(`قرينا ${reports.length} تقرير، من ${reports[0]?.time} لحد ${reports.at(-1)?.time}`);
