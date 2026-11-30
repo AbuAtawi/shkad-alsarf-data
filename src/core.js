@@ -1,6 +1,7 @@
 // منطق الأسعار نفسه اللي جان بالسيرفر (worker/src/index.js) — بدون Cloudflare.
 // التخزين: env.RATES = مخزن ملفات (state/*.json) بنفس واجهة get/put.
-import { fetchCbiRates, fetchOfficialUsd, fetchOxrUsd, fetchParsedMessages, fetchTomanPosts } from "./scrape.js";
+import { fetchCbiRates, fetchOfficialUsd, fetchOxrUsd, fetchTomanPosts } from "./scrape.js";
+import { fetchAllSources } from "./sources.js";
 import { baghdadDate, marketStateAsOf, per100Official } from "./parse.js";
 
 const RATES_KEY = "latest_rates";
@@ -170,7 +171,7 @@ export async function refreshAll(env, { forceOfficial = false } = {}) {
   const now = new Date();
   const today = baghdadDate(now);
   const [scrape, prev, history, fx, cbiHistory, tomanPosts] = await Promise.all([
-    fetchParsedMessages(env),
+    fetchAllSources(env),
     readJson(env, RATES_KEY, null),
     readJson(env, HISTORY_KEY, { days: [] }),
     readJson(env, FX_KEY, { days: {} }),

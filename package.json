@@ -5,6 +5,6 @@
   "scripts": {
     "fetch": "node scripts/run.mjs",
     "validate": "node scripts/validate.mjs",
-    "test": "node --test test/parse.test.mjs"
+    "test": "node --test test/parse.test.mjs test/sources.test.mjs"
   }
 }

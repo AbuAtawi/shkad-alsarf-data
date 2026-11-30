@@ -1,0 +1,43 @@
+# يدوي بس: يرجّع الذهب والأسواق الناقصة للأيام الفايتة من أرشيف القناة، وبعدين يبني الملفات من جديد.
+name: Backfill from channel archive
+
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: "من تاريخ (سنة-شهر-يوم)"
+        default: "2026-09-15"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-writes
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: node scripts/backfill_channel.mjs dollariraqi "${{ inputs.since }}"
+      - name: Rebuild public files
+        env:
+          OXR_APP_ID: ${{ secrets.OXR_APP_ID }}
+          EXCHANGE_RATE_API_KEY: ${{ secrets.EXCHANGE_RATE_API_KEY }}
+          OFFICIAL_EVERY_HOURS: "3"
+        run: node scripts/run.mjs
+      - run: node scripts/validate.mjs
+      - name: Commit
+        run: |
+          git config user.name "shkad-alsarf-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs state
+          git diff --cached --quiet && exit 0
+          git commit -q -m "استرجاع الذهب والأسواق من أرشيف القناة"
+          git pull -q --rebase && git push -q

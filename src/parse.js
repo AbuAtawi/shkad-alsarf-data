@@ -285,11 +285,21 @@ export function marketStateAsOf(parsed, asOf, config = marketsConfig) {
   const limit = new Date(asOf).getTime();
   const upto = parsed.filter((p) => Date.parse(p.time) <= limit);
 
+  // اليوم يتحدد من القناة الأساسية؛ المصادر المساعدة (شفق نيوز: aux) تضيف لنفس اليوم بس،
+  // حتى تقرير الصبح ما يبدّل اليوم ويخفي المحافظات. إذا ماكو منشور قناة أصلاً، ناخذ المساعد.
   let latest = null;
   for (let i = upto.length - 1; i >= 0; i--) {
-    if (coreScore(upto[i]) > 0) {
+    if (coreScore(upto[i]) > 0 && !upto[i].aux) {
       latest = upto[i];
       break;
+    }
+  }
+  if (!latest) {
+    for (let i = upto.length - 1; i >= 0; i--) {
+      if (coreScore(upto[i]) > 0) {
+        latest = upto[i];
+        break;
+      }
     }
   }
 
@@ -334,9 +344,10 @@ export function marketStateAsOf(parsed, asOf, config = marketsConfig) {
   const order = (config.markets || []).map((m) => m.id);
   const list = [...markets.values()].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const inLatest = new Set((latest?.markets || []).map((m) => m.id));
+  // المرجع بترتيبه الثابت (الكفاح أول) من أسواق نفس اليوم، من أي مصدر
   const reference =
-    REFERENCE_ORDER.find((id) => inLatest.has(id)) ||
     REFERENCE_ORDER.find((id) => markets.has(id)) ||
+    REFERENCE_ORDER.find((id) => inLatest.has(id)) ||
     list.find((m) => CORE_GROUPS.has(m.group))?.id ||
     null;
 
