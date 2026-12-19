@@ -2,6 +2,7 @@
 # GitHub هو اللي يسحب (التليگرام مسدود بالعراق، فالحاسبة ما تقرا القناة نفسها).
 # يشتغل من «جدولة المهام» كل 15 دقيقة بدون نافذة (pythonw). السجل: logs/trigger.log
 import datetime as dt
+import email.utils
 import json
 import pathlib
 import subprocess
@@ -29,10 +30,15 @@ def gh(*args: str) -> str:
 
 
 def main() -> None:
-    runs = json.loads(gh("run", "list", "-R", REPO, "-w", WORKFLOW, "-L", "1", "--json", "createdAt,status"))
+    # الوقت من رد GitHub نفسه: ساعة الحاسبة ممكن تكون غلط (كانت متأخرة 12 ساعة فتخطى كل السحوبات)
+    reply = gh("api", "-i", f"repos/{REPO}/actions/workflows/{WORKFLOW}/runs?per_page=1").replace("\r\n", "\n")
+    head, body = reply.split("\n\n", 1)
+    date = next(h.split(":", 1)[1] for h in head.splitlines() if h.lower().startswith("date:"))
+    now = email.utils.parsedate_to_datetime(date.strip())
+    runs = json.loads(body)["workflow_runs"]
     if runs:
-        last = dt.datetime.fromisoformat(runs[0]["createdAt"].replace("Z", "+00:00"))
-        age = dt.datetime.now(dt.timezone.utc) - last
+        last = dt.datetime.fromisoformat(runs[0]["created_at"].replace("Z", "+00:00"))
+        age = now - last
         if age < MIN_GAP or runs[0]["status"] in ("queued", "in_progress"):
             log(f"skip: last run {int(age.total_seconds() // 60)} min ago ({runs[0]['status']})")
             return
